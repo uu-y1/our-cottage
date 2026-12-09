@@ -12,18 +12,46 @@
     <title>我们的小屋</title>
     <link rel="stylesheet" href="./src/style.css" />
     <script>
-      // 画布尺寸与横屏判断都放在这里，用像素直接算，不依赖 dvh / aspect-ratio
+      // 尺寸 / 横屏判断 + 出错时的诊断信息（正常时完全不显示）
       (function () {
         var isTouch = (navigator.maxTouchPoints || 0) > 0 ||
           (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
-
         var forced = /[?&]rotate=1/.test(location.search)
+        var loadFailed = false
+
+        function report (msg) {
+          var el = document.getElementById('boot-error')
+          if (!el) {
+            if (!document.body) return
+            el = document.createElement('pre')
+            el.id = 'boot-error'
+            el.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99999;margin:0;padding:8px 10px;' +
+              'background:rgba(20,14,10,.94);color:#ffd7cd;font:11px/1.45 -apple-system,monospace;' +
+              'white-space:pre-wrap;word-break:break-all;max-height:46vh;overflow:auto;text-align:left;'
+            document.body.appendChild(el)
+          }
+          el.textContent += (el.textContent ? '\n' : '') + msg
+        }
+
+        window.addEventListener('error', function (e) {
+          if (e && e.target && e.target.tagName) {
+            loadFailed = true
+            report('资源加载失败: ' + (e.target.src || e.target.href || e.target.tagName))
+            return
+          }
+          report('脚本错误: ' + (e && e.message ? e.message : e) +
+            (e && e.filename ? ' @ ' + String(e.filename).split('/').pop() + ':' + e.lineno : ''))
+        }, true)
+        window.addEventListener('unhandledrejection', function (e) {
+          var r = e && e.reason
+          report('Promise 错误: ' + ((r && r.message) || r))
+        })
 
         function apply () {
           var w = window.innerWidth || document.documentElement.clientWidth
           var h = window.innerHeight || document.documentElement.clientHeight
           var rotate = forced || !!(isTouch && h > w)
-          document.documentElement.classList.toggle('force-landscape', rotate)
+          document.documentElement.className = rotate ? 'force-landscape' : ''
 
           var app = document.getElementById('app')
           var gc = document.getElementById('game-container')
@@ -45,7 +73,44 @@
 
         apply()
         document.addEventListener('DOMContentLoaded', apply)
-        window.addEventListener('load', apply)
+        window.addEventListener('load', function () {
+          apply()
+          setTimeout(function () {
+            var cv = document.querySelector('canvas')
+            var imgs = 0
+            var fails = []
+            try { imgs = Object.keys(window.__imgs || {}).length } catch (x) {}
+            try { fails = window.__fail || [] } catch (x) {}
+            if (!cv) {
+              report('没有画布 · 图片 ' + imgs + '/16 · 阶段 ' + (window.__stage || '无') +
+                ' · 失败 ' + JSON.stringify(fails) + ' · UA=' + navigator.userAgent)
+              // 只是脚本没下载下来，就带新参数重载一次
+              if (loadFailed && location.search.indexOf('retry=') === -1) {
+                var u = new URL(location.href)
+                u.searchParams.set('retry', String(Date.now()))
+                location.replace(u.toString())
+              }
+            } else if (!cv.width || !cv.height) {
+              report('画布尺寸为 0 · 图片 ' + imgs + '/14 · UA=' + navigator.userAgent)
+            } else {
+              // 画布在、尺寸也对，那就看游戏本身有没有真的跑起来
+              var g = window.__game
+              var tex = 0
+              try { tex = g ? Object.keys(g.textures.list).length : 0 } catch (x) {}
+              var act = 0
+              try { act = g ? g.scene.getScenes(true).length : 0 } catch (x) {}
+              if (!act) {
+                report('画面未启动 · 图片 ' + imgs + '/16 · 阶段 ' + (window.__stage || '无') +
+                  ' · 引擎' + (g ? '已建' : '未建') +
+                  ' · 纹理 ' + tex + ' · 失败 ' + JSON.stringify(fails) +
+                  ' · UA=' + navigator.userAgent)
+              } else if (tex < 5) {
+                report('纹理缺失 · 纹理 ' + tex + ' · 失败 ' + JSON.stringify(fails) +
+                  ' · UA=' + navigator.userAgent)
+              }
+            }
+          }, 10000)
+        })
         window.addEventListener('resize', apply)
         window.addEventListener('orientationchange', function () { setTimeout(apply, 120) })
       })()
@@ -63,18 +128,5 @@
     </div>
 
     <script type="module" src="./src/main.js"></script>
-    <script>
-      // 兜底：极端情况下（旧缓存页面指向已下线的脚本）画布起不来，就带新参数重载一次
-      (function () {
-        if (location.search.indexOf('retry=') !== -1) return
-        setTimeout(function () {
-          if (!document.querySelector('canvas')) {
-            var u = new URL(location.href)
-            u.searchParams.set('retry', String(Date.now()))
-            location.replace(u.toString())
-          }
-        }, 5000)
-      })()
-    </script>
   </body>
 </html>

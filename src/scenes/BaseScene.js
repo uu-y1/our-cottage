@@ -72,15 +72,37 @@ export default class BaseScene extends Phaser.Scene {
   }
 
   preload () {
-    ACTORS.forEach((key) => {
-      this.load.spritesheet(key, `assets/${key}-sheet.png`, { frameWidth: FRAME, frameHeight: FRAME })
+    // 记录加载失败的资源，手机上排查白屏用
+    this.load.on('loaderror', (file) => {
+      window.__fail = window.__fail || []
+      window.__fail.push((file && (file.key || file.src)) || 'unknown')
     })
-    this.sceneAssets.forEach((key) => this.load.image(key, `assets/${key}.${key === 'beach' ? 'jpg' : 'png'}`))
-    Object.values(SIT_KEYS).forEach((key) => this.load.image(key, `assets/${key}.png`))
+
+    /* 图片在 main.js 里已经用浏览器原生 Image 预加载好了（iOS 上 Phaser 的
+       加载器会卡住），这里直接把 Image 注册成纹理；万一预加载没跑到，才退回
+       用 Phaser 自己的加载器。 */
+    const imgs = window.__imgs || {}
+    const want = (key, file, sheet) => {
+      if (this.textures.exists(key)) return
+      const img = imgs[key]
+      if (img) {
+        if (sheet) {
+          this.textures.addSpriteSheet(key, img, { frameWidth: FRAME, frameHeight: FRAME })
+        } else {
+          this.textures.addImage(key, img)
+        }
+      } else if (sheet) {
+        this.load.spritesheet(key, `assets/${file}`, { frameWidth: FRAME, frameHeight: FRAME })
+      } else {
+        this.load.image(key, `assets/${file}`)
+      }
+    }
+
+    ACTORS.forEach((key) => want(key, `${key}-sheet.png`, true))
+    this.sceneAssets.forEach((key) => want(key, `${key}.${key === 'beach' ? 'jpg' : 'png'}`, false))
+    Object.values(SIT_KEYS).forEach((key) => want(key, `${key}.png`, false))
     // 信件 / 礼盒展示页配图（文件名在 src/content.js 里配置）
-    Object.values(CARDS).forEach((card) => {
-      this.load.image(cardTexKey(card.image), `assets/${card.image}`)
-    })
+    Object.values(CARDS).forEach((card) => want(cardTexKey(card.image), card.image, false))
   }
 
   create () {

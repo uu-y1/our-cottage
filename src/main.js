@@ -2,10 +2,12 @@ import Phaser from 'phaser'
 import RoomScene from './scenes/RoomScene.js'
 import BeachScene from './scenes/BeachScene.js'
 import { GAME_W, GAME_H } from './data.js'
+import { TEXTURES } from './assets.js'
 
 const config = {
-  type: Phaser.AUTO,
-  parent: 'game-container',
+  // 用 Canvas2D 而不是 WebGL：手机上 WebGL 在旋转过的容器里经常画不出东西
+  // （画面位置对、但画布一片空白），Canvas2D 的兼容性稳得多
+  type: Phaser.CANVAS,  parent: 'game-container',
   width: GAME_W,
   height: GAME_H,
   backgroundColor: '#eadfd2',
@@ -21,29 +23,67 @@ const config = {
   scene: [RoomScene, BeachScene]
 }
 
-const game = new Phaser.Game(config)
-window.__game = game
+/* ---------------- 图片预加载：用浏览器原生 Image，不用 Phaser 的加载器 ----------------
+   Phaser 自带的 XHR 加载器在 iOS（Safari / 微信）上会卡在 0/N 一张也加载不完，
+   而 new Image() 是浏览器最基础的加载路径，哪都能用。图片加载完再启动游戏，
+   场景 preload 里直接把它们注册成纹理（见 BaseScene.preload）。 */
+window.__fail = window.__fail || []
+window.__imgs = window.__imgs || {}
+window.__stage = 'top'
+
+const imgs = window.__imgs
+const LOAD_TIMEOUT = 25000
+
+function loadOne (t) {
+  return new Promise((resolve) => {
+    let done = false
+    let timer = null
+    const img = new Image()
+    const finish = (ok) => {
+      if (done) return
+      done = true
+      if (timer) clearTimeout(timer)
+      if (ok) imgs[t.key] = img
+      else window.__fail.push(t.key)
+      window.__stage = (ok ? 'ok:' : 'err:') + t.key + ':' + Object.keys(imgs).length
+      resolve(ok)
+    }
+    timer = setTimeout(() => finish(false), LOAD_TIMEOUT)
+    img.onload = () => finish(true)
+    img.onerror = () => finish(false)
+    img.src = t.file
+  })
+}
+
+let game = null
 
 /* 竖屏旋转后画布是斜着的，Phaser 默认按画布外框换算指针会点歪，
    这里接管坐标换算：屏幕比例 → 旋转前的画布坐标 */
-if (game.input && typeof game.input.transformPointer === 'function') {
-  game.input.transformPointer = function (pointer, pageX, pageY, wasMove) {
+const rotatedScreen = {
+  get matches () {
+    return document.documentElement.classList.contains('force-landscape')
+  }
+}
+
+function hookPointerTransform (g) {
+  if (!g.input || typeof g.input.transformPointer !== 'function') return
+  g.input.transformPointer = function (pointer, pageX, pageY, wasMove) {
     const p0 = pointer.position
     const p1 = pointer.prevPosition
     p1.x = p0.x
     p1.y = p0.y
 
     let x, y
-    if (rotatedScreen.matches && game.canvas) {
-      const r = game.canvas.getBoundingClientRect()
+    if (rotatedScreen.matches && g.canvas) {
+      const r = g.canvas.getBoundingClientRect()
       const sx = (pageX - r.left) / r.width
       const sy = (pageY - r.top) / r.height
       // 顺时针转 90°：屏幕纵向 = 画面横向，屏幕横向 = 画面纵向（反向）
       x = sy * GAME_W
       y = (1 - sx) * GAME_H
     } else {
-      x = game.scale.transformX(pageX)
-      y = game.scale.transformY(pageY)
+      x = g.scale.transformX(pageX)
+      y = g.scale.transformY(pageY)
     }
 
     const a = pointer.smoothFactor
@@ -57,20 +97,7 @@ if (game.input && typeof game.input.transformPointer === 'function') {
   }
 }
 
-// 仅自动化验收用：网址带 ?turbo 时，标签页被遮挡、requestAnimationFrame 被节流的情况下
-// 用定时器额外推进游戏帧，保证截图和交互能正常进行；正常打开不受影响
-if (new URLSearchParams(location.search).has('turbo')) {
-  setInterval(() => game.loop.step(performance.now()), 16)
-}
-
 /* ---------------- 虚拟摇杆 ---------------- */
-// 手机竖屏时整屏会顺时针转 90° 当作横屏（见 index.html / style.css），这里同步判断
-const rotatedScreen = {
-  get matches () {
-    return document.documentElement.classList.contains('force-landscape')
-  }
-}
-
 const joy = { x: 0, y: 0 }
 window.__joy = joy
 
@@ -152,29 +179,50 @@ function placeJoystick () {
   JOY_RADIUS = Math.max(16, (size - knob) / 2)
 }
 
-placeJoystick()
-
 /* 旋转屏幕、改窗口大小时：先让 Phaser 按新容器重算画布，再重新摆摇杆 */
 function relayout () {
   requestAnimationFrame(() => {
-    if (game.scale) game.scale.refresh()
+    if (game && game.scale) game.scale.refresh()
     placeJoystick()
     requestAnimationFrame(placeJoystick)
   })
 }
 
-if (typeof ResizeObserver !== 'undefined') {
-  new ResizeObserver(() => requestAnimationFrame(placeJoystick))
-    .observe(document.getElementById('game-container'))
-}
 window.addEventListener('resize', relayout)
 window.addEventListener('orientationchange', () => setTimeout(relayout, 150))
-setTimeout(relayout, 300)
 
-/* ---------------- 对外控制接口 ---------------- */
-window.__cottage = {
-  doAction: (a) => {
-    const scene = game.scene.getScenes(true).find((s) => typeof s.triggerAction === 'function')
-    if (scene) scene.triggerAction(a)
+/* ---------------- 启动 ---------------- */
+async function boot () {
+  window.__stage = 'boot-start:' + Object.keys(imgs).length
+  await Promise.all(TEXTURES.map(loadOne))
+  window.__stage = 'preload-done:' + Object.keys(imgs).length
+
+  game = new Phaser.Game(config)
+  window.__game = game
+  window.__stage = 'game-created'
+
+  hookPointerTransform(game)
+
+  // 仅自动化验收用：网址带 ?turbo 时，标签页被遮挡、requestAnimationFrame 被节流的情况下
+  // 用定时器额外推进游戏帧，保证截图和交互能正常进行；正常打开不受影响
+  if (new URLSearchParams(location.search).has('turbo')) {
+    setInterval(() => game.loop.step(performance.now()), 16)
   }
+
+  // 对外控制接口
+  window.__cottage = {
+    doAction: (a) => {
+      const scene = game.scene.getScenes(true).find((s) => typeof s.triggerAction === 'function')
+      if (scene) scene.triggerAction(a)
+    }
+  }
+
+  placeJoystick()
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(() => requestAnimationFrame(placeJoystick))
+      .observe(document.getElementById('game-container'))
+  }
+  setTimeout(relayout, 300)
 }
+
+boot()
