@@ -24,6 +24,39 @@ const config = {
 const game = new Phaser.Game(config)
 window.__game = game
 
+/* 竖屏旋转后画布是斜着的，Phaser 默认按画布外框换算指针会点歪，
+   这里接管坐标换算：屏幕比例 → 旋转前的画布坐标 */
+if (game.input && typeof game.input.transformPointer === 'function') {
+  game.input.transformPointer = function (pointer, pageX, pageY, wasMove) {
+    const p0 = pointer.position
+    const p1 = pointer.prevPosition
+    p1.x = p0.x
+    p1.y = p0.y
+
+    let x, y
+    if (rotatedScreen.matches && game.canvas) {
+      const r = game.canvas.getBoundingClientRect()
+      const sx = (pageX - r.left) / r.width
+      const sy = (pageY - r.top) / r.height
+      // 顺时针转 90°：屏幕纵向 = 画面横向，屏幕横向 = 画面纵向（反向）
+      x = sy * GAME_W
+      y = (1 - sx) * GAME_H
+    } else {
+      x = game.scale.transformX(pageX)
+      y = game.scale.transformY(pageY)
+    }
+
+    const a = pointer.smoothFactor
+    if (!wasMove || a === 0) {
+      p0.x = x
+      p0.y = y
+    } else {
+      p0.x = x * a + p1.x * (1 - a)
+      p0.y = y * a + p1.y * (1 - a)
+    }
+  }
+}
+
 // 仅自动化验收用：网址带 ?turbo 时，标签页被遮挡、requestAnimationFrame 被节流的情况下
 // 用定时器额外推进游戏帧，保证截图和交互能正常进行；正常打开不受影响
 if (new URLSearchParams(location.search).has('turbo')) {
