@@ -12,6 +12,10 @@
     <title>我们的小屋</title>
     <link rel="stylesheet" href="./src/style.css" />
     <script>
+      // 离线单文件版构建时，这里会被填上图片的 data URI；线上版保持空对象
+      window.__DATAURI = window.__DATAURI || {} // __DATAURI_HOOK__
+    </script>
+    <script>
       // 尺寸 / 横屏判断 + 出错时的诊断信息（正常时完全不显示）
       (function () {
         var isTouch = (navigator.maxTouchPoints || 0) > 0 ||

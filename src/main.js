@@ -51,7 +51,9 @@ function loadOne (t) {
     timer = setTimeout(() => finish(false), LOAD_TIMEOUT)
     img.onload = () => finish(true)
     img.onerror = () => finish(false)
-    img.src = t.file
+    // 离线版会把图片以 data URI 塞进 window.__DATAURI，优先用它（零网络请求）
+    const map = window.__DATAURI || null
+    img.src = (map && map[t.file]) || t.file
   })
 }
 
