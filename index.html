@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <link rel="icon" href="data:," />
+    <title>我们的小屋 · 像素风小岛</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header id="topbar">
+        <h1 class="app-title">我们的小屋</h1>
+        <span class="hint-top">拖动左下摇杆移动 · 靠近后点物件互动 · 走到门口就出门去海滩</span>
+      </header>
+
+      <!-- Phaser 画布容器 -->
+      <main id="game-container"></main>
+
+      <!-- 触屏虚拟摇杆 -->
+      <div id="joystick" aria-label="移动摇杆">
+        <div id="joy-knob"></div>
+      </div>
+    </div>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

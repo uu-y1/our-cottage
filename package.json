@@ -1,0 +1,18 @@
+{
+  "name": "our-cottage",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "我们的小屋｜Phaser 3 + Vite 像素风室内互动原型",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "phaser": "^3.80.1"
+  },
+  "devDependencies": {
+    "vite": "^5.4.10"
+  }
+}
