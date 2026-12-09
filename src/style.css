@@ -1,9 +1,7 @@
-/* ===== 基础与布局 ===== */
+/* ===== 基础 ===== */
 :root {
-  --ink: #3d352f;
-  --paper: #fff8f0;
   --accent: #d98a8a;
-  --radius: 12px;
+  --ink: #3d352f;
 }
 
 * {
@@ -16,65 +14,42 @@ html,
 body {
   height: 100%;
   overflow: hidden;
+  background: #2a211a;
 }
 
 body {
   font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
   color: var(--ink);
-  background: linear-gradient(160deg, #f6ece1 0%, #eadfd2 100%);
   touch-action: none;
   -webkit-user-select: none;
   user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
+/* ===== 舞台：画面铺满窗口，不留标题栏 ===== */
 #app {
-  position: relative;
-  height: 100%;
+  position: absolute;
+  inset: 0;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 10px;
-  padding: 12px 14px;
+  justify-content: center;
 }
 
-/* ===== 顶部 ===== */
-#topbar {
-  width: 100%;
-  max-width: 960px;
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.app-title {
-  font-size: 20px;
-  letter-spacing: 2px;
-  font-weight: 700;
-}
-
-.hint-top {
-  font-size: 13px;
-  color: #7c6f63;
-}
-
-/* ===== 画布容器 ===== */
-/* 固定 16:9、最大 960×540：画布大小只由窗口决定，不会因为标题栏换行等原因忽大忽小 */
+/* 固定 16:9：短边撑满，长边留黑边 */
 #game-container {
-  flex: none;
-  width: min(100%, 960px, calc((100vh - 76px) * 16 / 9));
+  width: min(100vw, calc(100vh * 16 / 9));
+  width: min(100vw, calc(100dvh * 16 / 9));
   aspect-ratio: 16 / 9;
-  margin: 0 auto;
 }
 
 #game-container canvas {
-  border-radius: var(--radius);
-  box-shadow: 0 10px 30px rgba(90, 66, 48, 0.22);
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
   image-rendering: pixelated;
 }
 
-/* ===== 虚拟摇杆（位置和大小由 main.js 跟着游戏画面左下角计算） ===== */
+/* ===== 虚拟摇杆（位置与大小由 main.js 按画布计算） ===== */
 #joystick {
   position: absolute;
   left: 26px;
@@ -82,8 +57,8 @@ body {
   width: 96px;
   height: 96px;
   border-radius: 50%;
-  background: rgba(255, 248, 240, 0.16);
-  border: 2px solid rgba(217, 138, 138, 0.28);
+  background: rgba(255, 248, 240, 0.14);
+  border: 2px solid rgba(217, 138, 138, 0.26);
   box-shadow: inset 0 0 18px rgba(217, 138, 138, 0.1);
   touch-action: none;
   z-index: 20;
@@ -102,100 +77,21 @@ body {
   pointer-events: none;
 }
 
-/* ===== 窄屏 / 手机适配 ===== */
-@media (max-width: 720px) {
-  #app {
-    padding: 8px;
-    gap: 8px;
-  }
-
-  .app-title {
-    font-size: 16px;
-  }
-
-  .hint-top {
-    font-size: 12px;
-  }
-
-  #joy-knob {
-    width: 48px;
-    height: 48px;
-  }
+/* ===== 手机竖屏：整屏旋转 90° 当作横屏用，永远不出现竖版布局 =====
+   force-landscape 由页面脚本按「竖屏 + 触屏」判断后加在 <html> 上 */
+html.force-landscape #app {
+  inset: auto;
+  left: 50%;
+  top: 50%;
+  width: 100vh;
+  height: 100vw;
+  width: 100dvh;
+  height: 100dvw;
+  transform: translate(-50%, -50%) rotate(90deg);
+  transform-origin: center center;
 }
 
-/* ===== 手机竖屏：摇杆降到画面下方，给一句横屏提示 ===== */
-.rotate-hint {
-  display: none;
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 16px;
-  text-align: center;
-  font-size: 12px;
-  letter-spacing: 1px;
-  color: #9a8b7d;
-  pointer-events: none;
-}
-
-@media (orientation: portrait) and (max-width: 720px) {
-  .rotate-hint {
-    display: block;
-  }
-
-  #topbar {
-    justify-content: center;
-  }
-
-  .hint-top {
-    display: none;
-  }
-
-  #joystick {
-    background: rgba(255, 248, 240, 0.42);
-    border-color: rgba(217, 138, 138, 0.4);
-  }
-}
-
-/* ===== 手机横屏（矮屏）：标题浮在画面上，让画面尽量铺满 ===== */
-@media (orientation: landscape) and (max-height: 520px) {
-  #app {
-    padding: 0;
-    gap: 0;
-  }
-
-  #topbar {
-    position: absolute;
-    top: 6px;
-    left: 12px;
-    right: 12px;
-    z-index: 20;
-    pointer-events: none;
-    text-shadow: 0 1px 4px rgba(255, 248, 240, 0.9);
-  }
-
-  .app-title {
-    font-size: 15px;
-  }
-
-  .hint-top {
-    display: none;
-  }
-
-  #game-container {
-    width: min(100vw, calc(100vh * 16 / 9));
-  }
-
-  #game-container canvas {
-    border-radius: 0;
-    box-shadow: none;
-  }
-
-  #joystick {
-    background: rgba(255, 248, 240, 0.1);
-  }
-
-  #joy-knob {
-    width: 46px;
-    height: 46px;
-  }
+html.force-landscape #game-container {
+  width: min(100vh, calc(100vw * 16 / 9));
+  width: min(100dvh, calc(100dvw * 16 / 9));
 }

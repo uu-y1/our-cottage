@@ -10,8 +10,9 @@ const config = {
   height: GAME_H,
   backgroundColor: '#eadfd2',
   scale: {
-    mode: Phaser.Scale.FIT,
-    autoCenter: Phaser.Scale.CENTER_BOTH
+    // 画面尺寸完全交给 CSS（容器固定 16:9），Phaser 不再自己测量父容器：
+    // 手机竖屏时页面整体旋转 90°，Phaser 测到的会是旋转后的外框尺寸，会算错
+    mode: Phaser.Scale.NONE
   },
   physics: {
     default: 'arcade',
@@ -30,6 +31,13 @@ if (new URLSearchParams(location.search).has('turbo')) {
 }
 
 /* ---------------- 虚拟摇杆 ---------------- */
+// 手机竖屏时整屏会顺时针转 90° 当作横屏（见 index.html / style.css），这里同步判断
+const rotatedScreen = {
+  get matches () {
+    return document.documentElement.classList.contains('force-landscape')
+  }
+}
+
 const joy = { x: 0, y: 0 }
 window.__joy = joy
 
@@ -59,14 +67,17 @@ function joyMove (e) {
   if (!joyActive) return
   let dx = e.clientX - joyCenter.x
   let dy = e.clientY - joyCenter.y
-  const dist = Math.hypot(dx, dy)
+  let dist = Math.hypot(dx, dy)
   if (dist > JOY_RADIUS) {
     dx = (dx / dist) * JOY_RADIUS
     dy = (dy / dist) * JOY_RADIUS
   }
-  joy.x = dx / JOY_RADIUS
-  joy.y = dy / JOY_RADIUS
-  updateKnob(dx, dy)
+  // 竖屏时整个舞台顺时针转了 90°，手指方向和画面方向差一个直角，这里换回来
+  const sx = rotatedScreen.matches ? dy : dx
+  const sy = rotatedScreen.matches ? -dx : dy
+  joy.x = sx / JOY_RADIUS
+  joy.y = sy / JOY_RADIUS
+  updateKnob(sx, sy)
 }
 
 function joyEnd () {
@@ -86,24 +97,20 @@ window.addEventListener('pointercancel', joyEnd)
 window.addEventListener('blur', joyEnd)
 document.addEventListener('visibilitychange', () => { if (document.hidden) joyEnd() })
 
-/* 摇杆贴着游戏画面的左下角摆放：画面大小随窗口变化，所以位置跟着画布算 */
+/* 摇杆贴着游戏画面的左下角摆放：画面大小随窗口变化，所以位置跟着画布算。
+   用 offset 系列而不是 getBoundingClientRect，竖屏把舞台旋转 90° 后位置也不会跑偏。 */
 function placeJoystick () {
   const canvas = document.querySelector('#game-container canvas')
   if (!canvas) return
-  const r = canvas.getBoundingClientRect()
-  const landscapePhone = window.matchMedia('(orientation: landscape) and (max-height: 520px)').matches
-  const portraitPhone = window.matchMedia('(orientation: portrait) and (max-width: 720px)').matches
-  const size = portraitPhone ? 120 : landscapePhone ? 104 : 96
-  const inset = 14
+  const size = Math.min(window.innerWidth, window.innerHeight) < 600 ? 104 : 96
+  const inset = 16
+  const cl = canvas.offsetLeft
+  const ct = canvas.offsetTop
+  const ch = canvas.offsetHeight
+  if (!ch) return
 
-  if (portraitPhone) {
-    // 手机竖屏：画布只有 16:9 的一小条，摇杆挪到画面下方的空白处，别压住房间
-    joyZone.style.left = `${r.left + 20}px`
-    joyZone.style.top = `${r.bottom + 40}px`
-  } else {
-    joyZone.style.left = `${r.left + inset}px`
-    joyZone.style.top = `${r.bottom - size - inset}px`
-  }
+  joyZone.style.left = `${cl + inset}px`
+  joyZone.style.top = `${ct + ch - size - inset}px`
   joyZone.style.width = `${size}px`
   joyZone.style.height = `${size}px`
 
@@ -113,11 +120,23 @@ function placeJoystick () {
 }
 
 placeJoystick()
-if (typeof ResizeObserver !== 'undefined') {
-  new ResizeObserver(() => requestAnimationFrame(placeJoystick)).observe(document.getElementById('game-container'))
+
+/* 旋转屏幕、改窗口大小时：先让 Phaser 按新容器重算画布，再重新摆摇杆 */
+function relayout () {
+  requestAnimationFrame(() => {
+    if (game.scale) game.scale.refresh()
+    placeJoystick()
+    requestAnimationFrame(placeJoystick)
+  })
 }
-window.addEventListener('resize', () => requestAnimationFrame(placeJoystick))
-setTimeout(placeJoystick, 300)
+
+if (typeof ResizeObserver !== 'undefined') {
+  new ResizeObserver(() => requestAnimationFrame(placeJoystick))
+    .observe(document.getElementById('game-container'))
+}
+window.addEventListener('resize', relayout)
+window.addEventListener('orientationchange', () => setTimeout(relayout, 150))
+setTimeout(relayout, 300)
 
 /* ---------------- 对外控制接口 ---------------- */
 window.__cottage = {

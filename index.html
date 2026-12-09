@@ -2,18 +2,31 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#2a211a" />
     <link rel="icon" href="data:," />
-    <title>我们的小屋 · 像素风小岛</title>
+    <title>我们的小屋</title>
     <link rel="stylesheet" href="./src/style.css" />
+    <script>
+      // 手机竖屏时强制按横屏排版（整屏旋转），电脑窗口拉窄不受影响
+      (function () {
+        var isTouch = (navigator.maxTouchPoints || 0) > 0 ||
+          (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)
+        function apply () {
+          var portrait = window.innerHeight > window.innerWidth
+          document.documentElement.classList.toggle('force-landscape', !!(isTouch && portrait))
+        }
+        apply()
+        window.addEventListener('resize', apply)
+        window.addEventListener('orientationchange', function () { setTimeout(apply, 120) })
+      })()
+    </script>
   </head>
   <body>
     <div id="app">
-      <header id="topbar">
-        <h1 class="app-title">我们的小屋</h1>
-        <span class="hint-top">拖动左下摇杆移动 · 靠近后点物件互动 · 走到门口就出门去海滩</span>
-      </header>
-
       <!-- Phaser 画布容器 -->
       <main id="game-container"></main>
 
@@ -21,8 +34,6 @@
       <div id="joystick" aria-label="移动摇杆">
         <div id="joy-knob"></div>
       </div>
-
-      <p class="rotate-hint">横过手机，房间能看得更完整</p>
     </div>
 
     <script type="module" src="./src/main.js"></script>
