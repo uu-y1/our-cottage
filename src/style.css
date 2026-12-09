@@ -123,6 +123,39 @@ body {
   }
 }
 
+/* ===== 手机竖屏：摇杆降到画面下方，给一句横屏提示 ===== */
+.rotate-hint {
+  display: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 16px;
+  text-align: center;
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: #9a8b7d;
+  pointer-events: none;
+}
+
+@media (orientation: portrait) and (max-width: 720px) {
+  .rotate-hint {
+    display: block;
+  }
+
+  #topbar {
+    justify-content: center;
+  }
+
+  .hint-top {
+    display: none;
+  }
+
+  #joystick {
+    background: rgba(255, 248, 240, 0.42);
+    border-color: rgba(217, 138, 138, 0.4);
+  }
+}
+
 /* ===== 手机横屏（矮屏）：标题浮在画面上，让画面尽量铺满 ===== */
 @media (orientation: landscape) and (max-height: 520px) {
   #app {

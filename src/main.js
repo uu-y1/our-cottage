@@ -35,7 +35,7 @@ window.__joy = joy
 
 const joyZone = document.getElementById('joystick')
 const joyKnob = document.getElementById('joy-knob')
-const JOY_RADIUS = 44
+let JOY_RADIUS = 44
 let joyActive = false
 let joyCenter = { x: 0, y: 0 }
 
@@ -92,12 +92,24 @@ function placeJoystick () {
   if (!canvas) return
   const r = canvas.getBoundingClientRect()
   const landscapePhone = window.matchMedia('(orientation: landscape) and (max-height: 520px)').matches
-  const size = landscapePhone ? 104 : 96
+  const portraitPhone = window.matchMedia('(orientation: portrait) and (max-width: 720px)').matches
+  const size = portraitPhone ? 120 : landscapePhone ? 104 : 96
   const inset = 14
-  joyZone.style.left = `${r.left + inset}px`
-  joyZone.style.top = `${r.bottom - size - inset}px`
+
+  if (portraitPhone) {
+    // 手机竖屏：画布只有 16:9 的一小条，摇杆挪到画面下方的空白处，别压住房间
+    joyZone.style.left = `${r.left + 20}px`
+    joyZone.style.top = `${r.bottom + 40}px`
+  } else {
+    joyZone.style.left = `${r.left + inset}px`
+    joyZone.style.top = `${r.bottom - size - inset}px`
+  }
   joyZone.style.width = `${size}px`
   joyZone.style.height = `${size}px`
+
+  // 摇杆行程按实际大小算，滑块不会跑出圆环
+  const knob = joyKnob.getBoundingClientRect().width || 44
+  JOY_RADIUS = Math.max(16, (size - knob) / 2)
 }
 
 placeJoystick()
